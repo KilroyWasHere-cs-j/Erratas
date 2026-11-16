@@ -16,10 +16,7 @@ use super::*;
 pub(super) fn check_wav(contents: &[u8], matches: &MagicMatches) -> RealFileType {
     // Container is RIFF; the format tag "WAVE" sits at byte offset 8.
     if contents.len() >= 12 {
-        let riff = contents[0] == b'R'
-            && contents[1] == b'I'
-            && contents[2] == b'F'
-            && contents[3] == b'F';
+        let riff = contents.starts_with(&[b'R', b'I', b'F', b'F']);
         let wave = contents[8] == b'W'
             && contents[9] == b'A'
             && contents[10] == b'V'
@@ -46,12 +43,7 @@ pub(super) fn check_wav(contents: &[u8], matches: &MagicMatches) -> RealFileType
 ///
 /// `RealFileType::Audio` on a match, otherwise `RealFileType::Unknown`.
 pub(super) fn check_flac(contents: &[u8], matches: &MagicMatches) -> RealFileType {
-    if contents.len() >= 4
-        && contents[0] == b'f'
-        && contents[1] == b'L'
-        && contents[2] == b'a'
-        && contents[3] == b'C'
-    {
+    if contents.starts_with(&[b'f', b'L', b'a', b'C']) {
         return RealFileType::Audio;
     }
     if matches.contains(b"fLaC") {
@@ -72,12 +64,7 @@ pub(super) fn check_flac(contents: &[u8], matches: &MagicMatches) -> RealFileTyp
 ///
 /// `RealFileType::Audio` on a match, otherwise `RealFileType::Unknown`.
 pub(super) fn check_ogg(contents: &[u8], matches: &MagicMatches) -> RealFileType {
-    if contents.len() >= 4
-        && contents[0] == b'O'
-        && contents[1] == b'g'
-        && contents[2] == b'g'
-        && contents[3] == b'S'
-    {
+    if contents.starts_with(&[b'O', b'g', b'g', b'S']) {
         return RealFileType::Audio;
     }
     if matches.contains(b"OggS") {
@@ -234,7 +221,7 @@ pub(super) fn check_mp3(contents: &[u8], matches: &MagicMatches) -> RealFileType
     // MP3 has no single reliable signature: it's either an ID3v2 tag up
     // front, or -- lacking a tag -- a chain of frame headers whose sizes
     // line up (see has_consecutive_mp3_frames above).
-    if contents.len() >= 3 && contents[0] == b'I' && contents[1] == b'D' && contents[2] == b'3' {
+    if contents.starts_with(&[b'I', b'D', b'3']) {
         return RealFileType::Audio;
     }
     if matches.contains(b"ID3") {
@@ -292,12 +279,7 @@ pub(super) fn check_webm(contents: &[u8], matches: &MagicMatches) -> RealFileTyp
     // WebM and Matroska (.mkv) share this same EBML container magic;
     // telling them apart needs more than the first 4 bytes.
     let sig = [0x1A, 0x45, 0xDF, 0xA3];
-    if contents.len() >= 4
-        && contents[0] == sig[0]
-        && contents[1] == sig[1]
-        && contents[2] == sig[2]
-        && contents[3] == sig[3]
-    {
+    if contents.starts_with(&sig) {
         return RealFileType::Video;
     }
     if matches.contains(&sig) {
@@ -320,10 +302,7 @@ pub(super) fn check_webm(contents: &[u8], matches: &MagicMatches) -> RealFileTyp
 pub(super) fn check_avi(contents: &[u8], matches: &MagicMatches) -> RealFileType {
     // Container is RIFF; the format tag "AVI " sits at byte offset 8.
     if contents.len() >= 12 {
-        let riff = contents[0] == b'R'
-            && contents[1] == b'I'
-            && contents[2] == b'F'
-            && contents[3] == b'F';
+        let riff = contents.starts_with(&[b'R', b'I', b'F', b'F']);
         let avi = contents[8] == b'A'
             && contents[9] == b'V'
             && contents[10] == b'I'

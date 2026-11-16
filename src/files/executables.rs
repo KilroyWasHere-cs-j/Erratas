@@ -125,7 +125,7 @@ pub(super) fn check_winexe(contents: &[u8], matches: &MagicMatches) -> RealFileT
     }
 
     // A normal executable has a MZ firstly so if it's there we done.
-    let mz = contents[0] == 0x4D && contents[1] == 0x5A;
+    let mz = contents.starts_with(&[0x4D, 0x5A]);
 
     let pe = contents[0x3C] == 0x50
         && contents[0x3C + 1] == 0x45

@@ -49,13 +49,11 @@ pub(super) fn check_dmg(contents: &[u8], matches: &MagicMatches) -> RealFileType
 pub(super) fn check_zip(contents: &[u8], matches: &MagicMatches) -> RealFileType {
     if contents.len() >= 4 {
         // Local file header.
-        if contents[0] == 0x50 && contents[1] == 0x4B && contents[2] == 0x03 && contents[3] == 0x04
-        {
+        if contents.starts_with(&[0x50, 0x4B, 0x03, 0x04]) {
             return RealFileType::Archive;
         }
         // End-of-central-directory marker (an empty archive has only this).
-        if contents[0] == 0x50 && contents[1] == 0x4B && contents[2] == 0x05 && contents[3] == 0x06
-        {
+        if contents.starts_with(&[0x50, 0x4B, 0x05, 0x06]) {
             return RealFileType::Archive;
         }
     }
@@ -81,14 +79,7 @@ pub(super) fn check_zip(contents: &[u8], matches: &MagicMatches) -> RealFileType
 pub(super) fn check_rar(contents: &[u8], matches: &MagicMatches) -> RealFileType {
     // RAR 1.5-4.x and RAR5 share this 6-byte prefix.
     let sig = [0x52, 0x61, 0x72, 0x21, 0x1A, 0x07];
-    if contents.len() >= 6
-        && contents[0] == sig[0]
-        && contents[1] == sig[1]
-        && contents[2] == sig[2]
-        && contents[3] == sig[3]
-        && contents[4] == sig[4]
-        && contents[5] == sig[5]
-    {
+    if contents.starts_with(&sig) {
         return RealFileType::Archive;
     }
     if matches.contains(&sig) {
@@ -110,14 +101,7 @@ pub(super) fn check_rar(contents: &[u8], matches: &MagicMatches) -> RealFileType
 /// `RealFileType::Archive` on a match, otherwise `RealFileType::Unknown`.
 pub(super) fn check_7z(contents: &[u8], matches: &MagicMatches) -> RealFileType {
     let sig = [0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C];
-    if contents.len() >= 6
-        && contents[0] == sig[0]
-        && contents[1] == sig[1]
-        && contents[2] == sig[2]
-        && contents[3] == sig[3]
-        && contents[4] == sig[4]
-        && contents[5] == sig[5]
-    {
+    if contents.starts_with(&sig) {
         return RealFileType::Archive;
     }
     if matches.contains(&sig) {
@@ -139,12 +123,7 @@ pub(super) fn check_7z(contents: &[u8], matches: &MagicMatches) -> RealFileType 
 /// `RealFileType::Archive` on a match, otherwise `RealFileType::Unknown`.
 pub(super) fn check_cab(contents: &[u8], matches: &MagicMatches) -> RealFileType {
     // Microsoft Cabinet format, used by installers/updates -- "MSCF" magic.
-    if contents.len() >= 4
-        && contents[0] == b'M'
-        && contents[1] == b'S'
-        && contents[2] == b'C'
-        && contents[3] == b'F'
-    {
+    if contents.starts_with(&[b'M', b'S', b'C', b'F']) {
         return RealFileType::Archive;
     }
     if matches.contains(b"MSCF") {

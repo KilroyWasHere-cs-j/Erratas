@@ -82,13 +82,7 @@ pub(super) fn ooxml_subtype(matches: &MagicMatches) -> DocumentSubType {
 ///
 /// `RealFileType::Document` on a match, otherwise `RealFileType::Unknown`.
 pub(super) fn check_pdf(contents: &[u8], matches: &MagicMatches) -> RealFileType {
-    if contents.len() >= 5
-        && contents[0] == b'%'
-        && contents[1] == b'P'
-        && contents[2] == b'D'
-        && contents[3] == b'F'
-        && contents[4] == b'-'
-    {
+    if contents.starts_with(&[b'%', b'P', b'D', b'F', b'-']) {
         return RealFileType::Document;
     }
     // Real PDF readers already tolerate junk before "%PDF-" -- a payload
@@ -120,16 +114,7 @@ pub(super) fn check_ole_cfb(contents: &[u8], matches: &MagicMatches) -> RealFile
     // that would mean parsing the CFB directory structure for the
     // specific stream names each format actually stores.
     let sig = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
-    if contents.len() >= 8
-        && contents[0] == sig[0]
-        && contents[1] == sig[1]
-        && contents[2] == sig[2]
-        && contents[3] == sig[3]
-        && contents[4] == sig[4]
-        && contents[5] == sig[5]
-        && contents[6] == sig[6]
-        && contents[7] == sig[7]
-    {
+    if contents.starts_with(&sig) {
         return RealFileType::Document;
     }
     if matches.contains(&sig) {
@@ -360,12 +345,7 @@ pub(super) fn ole_cfb_subtype(contents: &[u8]) -> DocumentSubType {
 pub(super) fn check_chm(contents: &[u8], matches: &MagicMatches) -> RealFileType {
     // Compiled HTML Help -- "ITSF" magic. Historically abused as a
     // malware delivery vector (CHM files can embed scripts).
-    if contents.len() >= 4
-        && contents[0] == b'I'
-        && contents[1] == b'T'
-        && contents[2] == b'S'
-        && contents[3] == b'F'
-    {
+    if contents.starts_with(&[b'I', b'T', b'S', b'F']) {
         return RealFileType::Document;
     }
     if matches.contains(b"ITSF") {
