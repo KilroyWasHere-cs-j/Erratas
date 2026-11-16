@@ -1,7 +1,7 @@
+use crate::error::ErratasError;
 use image::{GrayImage, ImageReader};
 use imageproc::contrast::{ThresholdType, otsu_level, threshold_mut};
 use rustrict::{CensorStr, Type};
-use std::error::Error;
 use std::io::Cursor;
 use tesseract::Tesseract;
 
@@ -95,7 +95,7 @@ fn contains_whole_word(haystack: &str, needle: &str) -> bool {
 /// # Errors
 ///
 /// Returns an error if the bytes can't be recognised or decoded as an image.
-fn preprocess(bytes: &[u8]) -> Result<GrayImage, Box<dyn Error>> {
+fn preprocess(bytes: &[u8]) -> Result<GrayImage, ErratasError> {
     let image = ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()?
         .decode()?;
@@ -119,15 +119,20 @@ fn preprocess(bytes: &[u8]) -> Result<GrayImage, Box<dyn Error>> {
 ///
 /// Returns an error if the image can't be decoded or Tesseract fails, for
 /// example when the English language data isn't installed.
-fn extract_text_from_image(bytes: &[u8]) -> Result<String, Box<dyn Error>> {
+fn extract_text_from_image(bytes: &[u8]) -> Result<String, ErratasError> {
     let gray_image = preprocess(bytes)?;
-    let mut ocr = Tesseract::new(None, Some("eng"))?;
+    let mut ocr =
+        Tesseract::new(None, Some("eng")).map_err(|e| ErratasError::Ocr(e.to_string()))?;
     let frame = gray_image.as_raw();
     let width = gray_image.width() as i32;
     let height = gray_image.height() as i32;
-    ocr = ocr.set_frame(frame, width, height, 1, width)?;
+    ocr = ocr
+        .set_frame(frame, width, height, 1, width)
+        .map_err(|e| ErratasError::Ocr(e.to_string()))?;
 
-    let text = ocr.get_text()?;
+    let text = ocr
+        .get_text()
+        .map_err(|e| ErratasError::Ocr(e.to_string()))?;
     Ok(text)
 }
 
@@ -275,7 +280,7 @@ fn extract_text_from_excel(bytes: &[u8]) -> Result<String, calamine::Error> {
 /// # Errors
 ///
 /// Returns an error if the zip or a slide's XML can't be read.
-fn extract_text_from_powerpoint(bytes: &[u8]) -> Result<String, Box<dyn std::error::Error>> {
+fn extract_text_from_powerpoint(bytes: &[u8]) -> Result<String, ErratasError> {
     let cursor = std::io::Cursor::new(bytes);
     let mut archive = ZipArchive::new(cursor)?;
     let mut text = String::new();
@@ -320,9 +325,10 @@ fn extract_text_from_powerpoint(bytes: &[u8]) -> Result<String, Box<dyn std::err
     Ok(text)
 }
 
-fn extract_text_from_textfile(bytes: &[u8]) -> Result<String, Box<dyn std::error::Error>> {
+fn extract_text_from_textfile(bytes: &[u8]) -> Result<String, ErratasError> {
     // Handles UTF-8, BOM-marked UTF-16/32 and Windows-1252 text
-    crate::files::decode_text(bytes).ok_or_else(|| "undecodable text".into())
+    crate::files::decode_text(bytes)
+        .ok_or_else(|| ErratasError::Extract("undecodable text".to_string()))
 }
 
 /// Added to `errors` when a plain-text file is passed over by `scan_content`.
