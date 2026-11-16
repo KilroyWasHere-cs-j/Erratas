@@ -947,8 +947,14 @@ mod tests {
 
     #[test]
     fn issue_50_domains_and_phrases_are_flagged() {
-        assert_eq!(match_against_strike3_black_list("See WWW.Blacked.com now"), vec!["blacked.com"]);
-        assert_eq!(match_against_strike3_black_list("a Vixen Plus trial."), vec!["vixen plus"]);
+        assert_eq!(
+            match_against_strike3_black_list("See WWW.Blacked.com now"),
+            vec!["blacked.com"]
+        );
+        assert_eq!(
+            match_against_strike3_black_list("a Vixen Plus trial."),
+            vec!["vixen plus"]
+        );
         // phrase inside a longer word is not a hit
         assert!(match_against_strike3_black_list("unblacked rawness").is_empty());
     }

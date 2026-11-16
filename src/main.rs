@@ -61,12 +61,12 @@ fn main() {
 ///
 /// * `file` - Path of the file to scan.
 fn cli_run(file: &str) {
-    if !fs::metadata(&file).is_ok() {
+    if !fs::metadata(file).is_ok() {
         eprintln!("File {file} doesn't exist");
         process::exit(1);
     }
-    println!("Scanning {}", &file);
-    match scan_path(&file) {
+    println!("Scanning {}", file);
+    match scan_path(file) {
         Ok(erratas_job) => println!("{}", erratas_job),
         Err(error) => println!("Failed to scan file {error}"),
     }

@@ -45,139 +45,106 @@ pub fn identify_real_filetype(erratas_job: &mut ErratasJob) -> &mut ErratasJob {
             .push(RealFileSubType::Executable(file_sub_type));
     }
 
-    match check_winexe(&erratas_job.file_info.contents, &matches) {
-        RealFileType::WinExecutable => {
-            erratas_job
-                .file_info
-                .file_type
-                .push(RealFileType::WinExecutable);
-            erratas_job
-                .file_info
-                .file_sub_type
-                .push(RealFileSubType::Executable(ExecutableSubType::PE));
-        }
-        _ => {}
+    if check_winexe(&erratas_job.file_info.contents, &matches) == RealFileType::WinExecutable {
+        erratas_job
+            .file_info
+            .file_type
+            .push(RealFileType::WinExecutable);
+        erratas_job
+            .file_info
+            .file_sub_type
+            .push(RealFileSubType::Executable(ExecutableSubType::PE));
     }
 
-    match check_dll(&erratas_job.file_info.contents, &matches) {
-        RealFileType::WinExecutable => {
-            erratas_job
-                .file_info
-                .file_type
-                .push(RealFileType::WinExecutable);
-            erratas_job
-                .file_info
-                .file_sub_type
-                .push(RealFileSubType::Executable(ExecutableSubType::DLL));
-        }
-        _ => {}
+    if check_dll(&erratas_job.file_info.contents, &matches) == RealFileType::WinExecutable {
+        erratas_job
+            .file_info
+            .file_type
+            .push(RealFileType::WinExecutable);
+        erratas_job
+            .file_info
+            .file_sub_type
+            .push(RealFileSubType::Executable(ExecutableSubType::DLL));
     }
 
-    match check_lnk(&erratas_job.file_info.contents, &matches) {
-        RealFileType::WinExecutable => {
-            erratas_job
-                .file_info
-                .file_type
-                .push(RealFileType::WinExecutable);
-            erratas_job
-                .file_info
-                .file_sub_type
-                .push(RealFileSubType::Executable(ExecutableSubType::LNK));
-        }
-        _ => {}
+    if check_lnk(&erratas_job.file_info.contents, &matches) == RealFileType::WinExecutable {
+        erratas_job
+            .file_info
+            .file_type
+            .push(RealFileType::WinExecutable);
+        erratas_job
+            .file_info
+            .file_sub_type
+            .push(RealFileSubType::Executable(ExecutableSubType::LNK));
     }
 
-    match check_macho(&erratas_job.file_info.contents, &matches) {
-        RealFileType::MacExecutable => {
-            erratas_job
-                .file_info
-                .file_type
-                .push(RealFileType::MacExecutable);
-            erratas_job
-                .file_info
-                .file_sub_type
-                .push(RealFileSubType::Executable(ExecutableSubType::MachO));
-        }
-        _ => {}
+    if check_macho(&erratas_job.file_info.contents, &matches) == RealFileType::MacExecutable {
+        erratas_job
+            .file_info
+            .file_type
+            .push(RealFileType::MacExecutable);
+        erratas_job
+            .file_info
+            .file_sub_type
+            .push(RealFileSubType::Executable(ExecutableSubType::MachO));
     }
 
-    match check_dmg(&erratas_job.file_info.contents, &matches) {
-        RealFileType::Archive => {
-            erratas_job.file_info.file_type.push(RealFileType::Archive);
-            erratas_job
-                .file_info
-                .file_sub_type
-                .push(RealFileSubType::Archive(ArchiveSubType::DMG));
-        }
-        _ => {}
+    if check_dmg(&erratas_job.file_info.contents, &matches) == RealFileType::Archive {
+        erratas_job.file_info.file_type.push(RealFileType::Archive);
+        erratas_job
+            .file_info
+            .file_sub_type
+            .push(RealFileSubType::Archive(ArchiveSubType::DMG));
     }
 
     // Must come before check_zip -- otherwise a .docx/.xlsx/.pptx would
     // already match as a plain Archive before we get a chance to notice
     // it's actually an OOXML document.
-    match check_ooxml(&matches) {
-        RealFileType::Document => {
-            erratas_job.file_info.file_type.push(RealFileType::Document);
-            erratas_job
-                .file_info
-                .file_sub_type
-                .push(RealFileSubType::Document(ooxml_subtype(&matches)));
-        }
-        _ => {}
+    if check_ooxml(&matches) == RealFileType::Document {
+        erratas_job.file_info.file_type.push(RealFileType::Document);
+        erratas_job
+            .file_info
+            .file_sub_type
+            .push(RealFileSubType::Document(ooxml_subtype(&matches)));
     }
 
-    match check_zip(&erratas_job.file_info.contents, &matches) {
-        RealFileType::Archive => {
-            erratas_job.file_info.file_type.push(RealFileType::Archive);
-            erratas_job
-                .file_info
-                .file_sub_type
-                .push(RealFileSubType::Archive(ArchiveSubType::ZIP));
-        }
-        _ => {}
+    if check_zip(&erratas_job.file_info.contents, &matches) == RealFileType::Archive {
+        erratas_job.file_info.file_type.push(RealFileType::Archive);
+        erratas_job
+            .file_info
+            .file_sub_type
+            .push(RealFileSubType::Archive(ArchiveSubType::ZIP));
     }
 
-    match check_rar(&erratas_job.file_info.contents, &matches) {
-        RealFileType::Archive => {
-            erratas_job.file_info.file_type.push(RealFileType::Archive);
-            erratas_job
-                .file_info
-                .file_sub_type
-                .push(RealFileSubType::Archive(ArchiveSubType::RAR));
-        }
-        _ => {}
+    if check_rar(&erratas_job.file_info.contents, &matches) == RealFileType::Archive {
+        erratas_job.file_info.file_type.push(RealFileType::Archive);
+        erratas_job
+            .file_info
+            .file_sub_type
+            .push(RealFileSubType::Archive(ArchiveSubType::RAR));
     }
-    match check_7z(&erratas_job.file_info.contents, &matches) {
-        RealFileType::Archive => {
-            erratas_job.file_info.file_type.push(RealFileType::Archive);
-            erratas_job
-                .file_info
-                .file_sub_type
-                .push(RealFileSubType::Archive(ArchiveSubType::SEVENZ));
-        }
-        _ => {}
+    if check_7z(&erratas_job.file_info.contents, &matches) == RealFileType::Archive {
+        erratas_job.file_info.file_type.push(RealFileType::Archive);
+        erratas_job
+            .file_info
+            .file_sub_type
+            .push(RealFileSubType::Archive(ArchiveSubType::SEVENZ));
     }
 
-    match check_cab(&erratas_job.file_info.contents, &matches) {
-        RealFileType::Archive => {
-            erratas_job.file_info.file_type.push(RealFileType::Archive);
-            erratas_job
-                .file_info
-                .file_sub_type
-                .push(RealFileSubType::Archive(ArchiveSubType::CAB));
-        }
-        _ => {}
+    if check_cab(&erratas_job.file_info.contents, &matches) == RealFileType::Archive {
+        erratas_job.file_info.file_type.push(RealFileType::Archive);
+        erratas_job
+            .file_info
+            .file_sub_type
+            .push(RealFileSubType::Archive(ArchiveSubType::CAB));
     }
 
-    match check_tar(&erratas_job.file_info.contents, &matches) {
-        RealFileType::Archive => {
-            erratas_job.file_info.file_type.push(RealFileType::Archive);
-            erratas_job
-                .file_info
-                .file_sub_type
-                .push(RealFileSubType::Archive(ArchiveSubType::TAR));
-        }
-        _ => {}
+    if check_tar(&erratas_job.file_info.contents, &matches) == RealFileType::Archive {
+        erratas_job.file_info.file_type.push(RealFileType::Archive);
+        erratas_job
+            .file_info
+            .file_sub_type
+            .push(RealFileSubType::Archive(ArchiveSubType::TAR));
     }
 
     match check_iso(&erratas_job.file_info.contents, &matches) {
@@ -201,182 +168,131 @@ pub fn identify_real_filetype(erratas_job: &mut ErratasJob) -> &mut ErratasJob {
         _ => {}
     }
 
-    match check_pdf(&erratas_job.file_info.contents, &matches) {
-        RealFileType::Document => {
-            erratas_job.file_info.file_type.push(RealFileType::Document);
-            erratas_job
-                .file_info
-                .file_sub_type
-                .push(RealFileSubType::Document(DocumentSubType::PDF));
-        }
-        _ => {}
+    if check_pdf(&erratas_job.file_info.contents, &matches) == RealFileType::Document {
+        erratas_job.file_info.file_type.push(RealFileType::Document);
+        erratas_job
+            .file_info
+            .file_sub_type
+            .push(RealFileSubType::Document(DocumentSubType::PDF));
     }
 
-    match check_ole_cfb(&erratas_job.file_info.contents, &matches) {
-        RealFileType::Document => {
-            erratas_job.file_info.file_type.push(RealFileType::Document);
-            erratas_job
-                .file_info
-                .file_sub_type
-                .push(RealFileSubType::Document(ole_cfb_subtype(
-                    &erratas_job.file_info.contents,
-                )));
-        }
-        _ => {}
+    if check_ole_cfb(&erratas_job.file_info.contents, &matches) == RealFileType::Document {
+        erratas_job.file_info.file_type.push(RealFileType::Document);
+        erratas_job
+            .file_info
+            .file_sub_type
+            .push(RealFileSubType::Document(ole_cfb_subtype(
+                &erratas_job.file_info.contents,
+            )));
     }
 
-    match check_chm(&erratas_job.file_info.contents, &matches) {
-        RealFileType::Document => {
-            erratas_job.file_info.file_type.push(RealFileType::Document);
-            erratas_job
-                .file_info
-                .file_sub_type
-                .push(RealFileSubType::Document(DocumentSubType::CHM));
-        }
-        _ => {}
+    if check_chm(&erratas_job.file_info.contents, &matches) == RealFileType::Document {
+        erratas_job.file_info.file_type.push(RealFileType::Document);
+        erratas_job
+            .file_info
+            .file_sub_type
+            .push(RealFileSubType::Document(DocumentSubType::CHM));
     }
 
-    match check_png(&erratas_job.file_info.contents, &matches) {
-        RealFileType::Image => {
-            erratas_job.file_info.file_type.push(RealFileType::Image);
-            erratas_job
-                .file_info
-                .file_sub_type
-                .push(RealFileSubType::Image(ImageSubType::PNG));
-        }
-        _ => {}
+    if check_png(&erratas_job.file_info.contents, &matches) == RealFileType::Image {
+        erratas_job.file_info.file_type.push(RealFileType::Image);
+        erratas_job
+            .file_info
+            .file_sub_type
+            .push(RealFileSubType::Image(ImageSubType::PNG));
     }
-    match check_jpeg(&erratas_job.file_info.contents, &matches) {
-        RealFileType::Image => {
-            erratas_job.file_info.file_type.push(RealFileType::Image);
-            erratas_job
-                .file_info
-                .file_sub_type
-                .push(RealFileSubType::Image(ImageSubType::JPEG));
-        }
-        _ => {}
+    if check_jpeg(&erratas_job.file_info.contents, &matches) == RealFileType::Image {
+        erratas_job.file_info.file_type.push(RealFileType::Image);
+        erratas_job
+            .file_info
+            .file_sub_type
+            .push(RealFileSubType::Image(ImageSubType::JPEG));
     }
-    match check_gif(&erratas_job.file_info.contents, &matches) {
-        RealFileType::Image => {
-            erratas_job.file_info.file_type.push(RealFileType::Image);
-            erratas_job
-                .file_info
-                .file_sub_type
-                .push(RealFileSubType::Image(ImageSubType::GIF));
-        }
-        _ => {}
+    if check_gif(&erratas_job.file_info.contents, &matches) == RealFileType::Image {
+        erratas_job.file_info.file_type.push(RealFileType::Image);
+        erratas_job
+            .file_info
+            .file_sub_type
+            .push(RealFileSubType::Image(ImageSubType::GIF));
     }
-    match check_bmp(&erratas_job.file_info.contents, &matches) {
-        RealFileType::Image => {
-            erratas_job.file_info.file_type.push(RealFileType::Image);
-            erratas_job
-                .file_info
-                .file_sub_type
-                .push(RealFileSubType::Image(ImageSubType::BMP));
-        }
-        _ => {}
+    if check_bmp(&erratas_job.file_info.contents, &matches) == RealFileType::Image {
+        erratas_job.file_info.file_type.push(RealFileType::Image);
+        erratas_job
+            .file_info
+            .file_sub_type
+            .push(RealFileSubType::Image(ImageSubType::BMP));
     }
-    match check_webp(&erratas_job.file_info.contents, &matches) {
-        RealFileType::Image => {
-            erratas_job.file_info.file_type.push(RealFileType::Image);
-            erratas_job
-                .file_info
-                .file_sub_type
-                .push(RealFileSubType::Image(ImageSubType::WEBP));
-        }
-        _ => {}
+    if check_webp(&erratas_job.file_info.contents, &matches) == RealFileType::Image {
+        erratas_job.file_info.file_type.push(RealFileType::Image);
+        erratas_job
+            .file_info
+            .file_sub_type
+            .push(RealFileSubType::Image(ImageSubType::WEBP));
     }
-    match check_tiff(&erratas_job.file_info.contents, &matches) {
-        RealFileType::Image => {
-            erratas_job.file_info.file_type.push(RealFileType::Image);
-            erratas_job
-                .file_info
-                .file_sub_type
-                .push(RealFileSubType::Image(ImageSubType::TIFF));
-        }
-        _ => {}
+    if check_tiff(&erratas_job.file_info.contents, &matches) == RealFileType::Image {
+        erratas_job.file_info.file_type.push(RealFileType::Image);
+        erratas_job
+            .file_info
+            .file_sub_type
+            .push(RealFileSubType::Image(ImageSubType::TIFF));
     }
 
-    match check_wav(&erratas_job.file_info.contents, &matches) {
-        RealFileType::Audio => {
-            erratas_job.file_info.file_type.push(RealFileType::Audio);
-            erratas_job
-                .file_info
-                .file_sub_type
-                .push(RealFileSubType::Audio(AudioSubType::WAV));
-        }
-        _ => {}
+    if check_wav(&erratas_job.file_info.contents, &matches) == RealFileType::Audio {
+        erratas_job.file_info.file_type.push(RealFileType::Audio);
+        erratas_job
+            .file_info
+            .file_sub_type
+            .push(RealFileSubType::Audio(AudioSubType::WAV));
     }
-    match check_flac(&erratas_job.file_info.contents, &matches) {
-        RealFileType::Audio => {
-            erratas_job.file_info.file_type.push(RealFileType::Audio);
-            erratas_job
-                .file_info
-                .file_sub_type
-                .push(RealFileSubType::Audio(AudioSubType::FLAC));
-        }
-        _ => {}
+    if check_flac(&erratas_job.file_info.contents, &matches) == RealFileType::Audio {
+        erratas_job.file_info.file_type.push(RealFileType::Audio);
+        erratas_job
+            .file_info
+            .file_sub_type
+            .push(RealFileSubType::Audio(AudioSubType::FLAC));
     }
-    match check_ogg(&erratas_job.file_info.contents, &matches) {
-        RealFileType::Audio => {
-            erratas_job.file_info.file_type.push(RealFileType::Audio);
-            erratas_job
-                .file_info
-                .file_sub_type
-                .push(RealFileSubType::Audio(AudioSubType::OGG));
-        }
-        _ => {}
+    if check_ogg(&erratas_job.file_info.contents, &matches) == RealFileType::Audio {
+        erratas_job.file_info.file_type.push(RealFileType::Audio);
+        erratas_job
+            .file_info
+            .file_sub_type
+            .push(RealFileSubType::Audio(AudioSubType::OGG));
     }
-    match check_mp3(&erratas_job.file_info.contents, &matches) {
-        RealFileType::Audio => {
-            erratas_job.file_info.file_type.push(RealFileType::Audio);
-            erratas_job
-                .file_info
-                .file_sub_type
-                .push(RealFileSubType::Audio(AudioSubType::MP3));
-        }
-        _ => {}
+    if check_mp3(&erratas_job.file_info.contents, &matches) == RealFileType::Audio {
+        erratas_job.file_info.file_type.push(RealFileType::Audio);
+        erratas_job
+            .file_info
+            .file_sub_type
+            .push(RealFileSubType::Audio(AudioSubType::MP3));
     }
 
-    match check_mp4(&erratas_job.file_info.contents, &matches) {
-        RealFileType::Video => {
-            erratas_job.file_info.file_type.push(RealFileType::Video);
-            erratas_job
-                .file_info
-                .file_sub_type
-                .push(RealFileSubType::Video(VideoSubType::MP4));
-        }
-        _ => {}
+    if check_mp4(&erratas_job.file_info.contents, &matches) == RealFileType::Video {
+        erratas_job.file_info.file_type.push(RealFileType::Video);
+        erratas_job
+            .file_info
+            .file_sub_type
+            .push(RealFileSubType::Video(VideoSubType::MP4));
     }
-    match check_webm(&erratas_job.file_info.contents, &matches) {
-        RealFileType::Video => {
-            erratas_job.file_info.file_type.push(RealFileType::Video);
-            erratas_job
-                .file_info
-                .file_sub_type
-                .push(RealFileSubType::Video(VideoSubType::WEBM));
-        }
-        _ => {}
+    if check_webm(&erratas_job.file_info.contents, &matches) == RealFileType::Video {
+        erratas_job.file_info.file_type.push(RealFileType::Video);
+        erratas_job
+            .file_info
+            .file_sub_type
+            .push(RealFileSubType::Video(VideoSubType::WEBM));
     }
-    match check_avi(&erratas_job.file_info.contents, &matches) {
-        RealFileType::Video => {
-            erratas_job.file_info.file_type.push(RealFileType::Video);
-            erratas_job
-                .file_info
-                .file_sub_type
-                .push(RealFileSubType::Video(VideoSubType::AVI));
-        }
-        _ => {}
+    if check_avi(&erratas_job.file_info.contents, &matches) == RealFileType::Video {
+        erratas_job.file_info.file_type.push(RealFileType::Video);
+        erratas_job
+            .file_info
+            .file_sub_type
+            .push(RealFileSubType::Video(VideoSubType::AVI));
     }
-    match looks_like_text(&erratas_job.file_info.contents) {
-        true => {
-            erratas_job.file_info.file_type.push(RealFileType::Document);
-            erratas_job
-                .file_info
-                .file_sub_type
-                .push(RealFileSubType::Document(DocumentSubType::TXT));
-        }
-        false => {}
+    if looks_like_text(&erratas_job.file_info.contents) {
+        erratas_job.file_info.file_type.push(RealFileType::Document);
+        erratas_job
+            .file_info
+            .file_sub_type
+            .push(RealFileSubType::Document(DocumentSubType::TXT));
     }
     if check_html(&erratas_job.file_info.contents) {
         erratas_job.file_info.file_type.push(RealFileType::Document);
@@ -385,21 +301,18 @@ pub fn identify_real_filetype(erratas_job: &mut ErratasJob) -> &mut ErratasJob {
             .file_sub_type
             .push(RealFileSubType::Document(DocumentSubType::HTML));
     }
-    match check_csv(&erratas_job.file_info.contents) {
-        true => {
-            erratas_job.file_info.file_type.push(RealFileType::Document);
-            erratas_job
-                .file_info
-                .file_sub_type
-                .push(RealFileSubType::Document(DocumentSubType::CSV));
-        }
-        false => {}
+    if check_csv(&erratas_job.file_info.contents) {
+        erratas_job.file_info.file_type.push(RealFileType::Document);
+        erratas_job
+            .file_info
+            .file_sub_type
+            .push(RealFileSubType::Document(DocumentSubType::CSV));
     }
 
-    if erratas_job.file_info.file_type.len() == 0 {
+    if erratas_job.file_info.file_type.is_empty() {
         erratas_job.file_info.file_type.push(RealFileType::Unknown);
     }
-    if erratas_job.file_info.file_sub_type.len() == 0 {
+    if erratas_job.file_info.file_sub_type.is_empty() {
         erratas_job
             .file_info
             .file_sub_type
@@ -407,7 +320,7 @@ pub fn identify_real_filetype(erratas_job: &mut ErratasJob) -> &mut ErratasJob {
                 crate::types::UnknownSubType::Unknown,
             ));
     }
-    return erratas_job;
+    erratas_job
 }
 
 fn looks_like_text(contents: &[u8]) -> bool {
@@ -504,7 +417,6 @@ fn check_html(contents: &[u8]) -> bool {
     start.starts_with("<!doctype html") || start.starts_with("<html")
 }
 
-
 /// Decodes UTF-32 when the file starts with a UTF-32 BOM.
 ///
 /// # Returns
@@ -522,12 +434,12 @@ fn decode_utf32_bom(contents: &[u8]) -> Option<Option<String>> {
     };
 
     let body = &contents[4..];
-    if body.len() % 4 != 0 {
+    if !body.len().is_multiple_of(4) {
         return Some(None);
     }
 
     let mut text = String::with_capacity(body.len() / 4);
-    for chunk in body.chunks_exact(4) {
+    for chunk in body.as_chunks::<4>().0 {
         let bytes = [chunk[0], chunk[1], chunk[2], chunk[3]];
         let code = if little_endian {
             u32::from_le_bytes(bytes)
@@ -541,7 +453,6 @@ fn decode_utf32_bom(contents: &[u8]) -> Option<Option<String>> {
     }
     Some(Some(text))
 }
-
 
 /// Detects a CSV file by its content: CSV has no magic bytes, so this checks
 /// that the file is clean text laid out as rows with a consistent column count.
@@ -927,7 +838,7 @@ fn check_winexe(contents: &[u8], matches: &MagicMatches) -> RealFileType {
     if matches.contains(&[0x4D, 0x5A]) && matches.contains(&[0x50, 0x45, 0x00, 0x00]) {
         return RealFileType::WinExecutable;
     }
-    return RealFileType::Unknown;
+    RealFileType::Unknown
 }
 
 /// Detects a macOS disk image (DMG) by its `koly` trailer, which normally sits in the last 512 bytes: checks the expected position first, then falls back to the
@@ -959,7 +870,7 @@ fn check_dmg(contents: &[u8], matches: &MagicMatches) -> RealFileType {
     if matches.contains(b"koly") {
         return RealFileType::Archive;
     }
-    return RealFileType::Unknown;
+    RealFileType::Unknown
 }
 
 /// Detects a modern Office file (docx/xlsx/pptx) by the presence of both a ZIP
@@ -1059,7 +970,7 @@ fn check_zip(contents: &[u8], matches: &MagicMatches) -> RealFileType {
     if matches.contains(&[0x50, 0x4B, 0x03, 0x04]) || matches.contains(&[0x50, 0x4B, 0x05, 0x06]) {
         return RealFileType::Archive;
     }
-    return RealFileType::Unknown;
+    RealFileType::Unknown
 }
 
 /// Detects a RAR archive (versions 1.5 to 5): checks the expected position first, then falls back to the
@@ -1089,7 +1000,7 @@ fn check_rar(contents: &[u8], matches: &MagicMatches) -> RealFileType {
     if matches.contains(&sig) {
         return RealFileType::Archive;
     }
-    return RealFileType::Unknown;
+    RealFileType::Unknown
 }
 
 /// Detects a 7-Zip archive: checks the expected position first, then falls back to the
@@ -1118,7 +1029,7 @@ fn check_7z(contents: &[u8], matches: &MagicMatches) -> RealFileType {
     if matches.contains(&sig) {
         return RealFileType::Archive;
     }
-    return RealFileType::Unknown;
+    RealFileType::Unknown
 }
 
 /// Detects a Microsoft Cabinet (.cab) archive: checks the expected position first, then falls back to the
@@ -1145,7 +1056,7 @@ fn check_cab(contents: &[u8], matches: &MagicMatches) -> RealFileType {
     if matches.contains(b"MSCF") {
         return RealFileType::Archive;
     }
-    return RealFileType::Unknown;
+    RealFileType::Unknown
 }
 
 /// Detects a POSIX tar archive by its `ustar` marker at byte 257. Old-style tar
@@ -1179,7 +1090,7 @@ fn check_tar(contents: &[u8], matches: &MagicMatches) -> RealFileType {
     if matches.contains(b"ustar") {
         return RealFileType::Archive;
     }
-    return RealFileType::Unknown;
+    RealFileType::Unknown
 }
 
 /// Detects an ISO 9660 disc image by its `CD001` marker at offset 0x8001: checks the expected position first, then falls back to the
@@ -1211,7 +1122,7 @@ fn check_iso(contents: &[u8], matches: &MagicMatches) -> RealFileType {
     if matches.contains(b"CD001") {
         return RealFileType::Archive;
     }
-    return RealFileType::Unknown;
+    RealFileType::Unknown
 }
 
 /// Detects a PDF by its `%PDF-` header: checks the expected position first, then falls back to the
@@ -1241,7 +1152,7 @@ fn check_pdf(contents: &[u8], matches: &MagicMatches) -> RealFileType {
     if matches.contains(b"%PDF-") {
         return RealFileType::Document;
     }
-    return RealFileType::Unknown;
+    RealFileType::Unknown
 }
 
 /// Detects an old-style Microsoft container file (.doc, .xls, .ppt, and also
@@ -1609,7 +1520,7 @@ fn check_dll(contents: &[u8], matches: &MagicMatches) -> RealFileType {
             return result;
         }
     }
-    return RealFileType::Unknown;
+    RealFileType::Unknown
 }
 
 /// Detects a Windows shortcut (.lnk) by its 20-byte header: checks the expected position first, then falls back to the
@@ -1683,7 +1594,7 @@ fn check_png(contents: &[u8], matches: &MagicMatches) -> RealFileType {
     if matches.contains(&sig) {
         return RealFileType::Image;
     }
-    return RealFileType::Unknown;
+    RealFileType::Unknown
 }
 
 /// Detects a JPEG image: checks the expected position first, then falls back to the
@@ -1704,7 +1615,7 @@ fn check_jpeg(contents: &[u8], matches: &MagicMatches) -> RealFileType {
     if matches.contains(&[0xFF, 0xD8, 0xFF]) {
         return RealFileType::Image;
     }
-    return RealFileType::Unknown;
+    RealFileType::Unknown
 }
 
 /// Detects a GIF image, either the 87a or 89a version: checks the expected position first, then falls back to the
@@ -1733,7 +1644,7 @@ fn check_gif(contents: &[u8], matches: &MagicMatches) -> RealFileType {
     if matches.contains(b"GIF87a") || matches.contains(b"GIF89a") {
         return RealFileType::Image;
     }
-    return RealFileType::Unknown;
+    RealFileType::Unknown
 }
 
 /// Detects a BMP image by its 2-byte `BM` header: checks the expected position first, then falls back to the
@@ -1758,7 +1669,7 @@ fn check_bmp(contents: &[u8], matches: &MagicMatches) -> RealFileType {
     if matches.contains(b"BM") {
         return RealFileType::Image;
     }
-    return RealFileType::Unknown;
+    RealFileType::Unknown
 }
 
 /// Detects a WebP image: `RIFF` at the start and `WEBP` 8 bytes in: checks the expected position first, then falls back to the
@@ -1790,7 +1701,7 @@ fn check_webp(contents: &[u8], matches: &MagicMatches) -> RealFileType {
     if matches.contains_at_offset(b"RIFF", 8, b"WEBP") {
         return RealFileType::Image;
     }
-    return RealFileType::Unknown;
+    RealFileType::Unknown
 }
 
 /// Detects a TIFF image, in either byte order: checks the expected position first, then falls back to the
@@ -1826,7 +1737,7 @@ fn check_tiff(contents: &[u8], matches: &MagicMatches) -> RealFileType {
     if matches.contains(&little_endian) || matches.contains(&big_endian) {
         return RealFileType::Image;
     }
-    return RealFileType::Unknown;
+    RealFileType::Unknown
 }
 
 /// Detects a WAV audio file: `RIFF` at the start and `WAVE` 8 bytes in: checks the expected position first, then falls back to the
@@ -1858,7 +1769,7 @@ fn check_wav(contents: &[u8], matches: &MagicMatches) -> RealFileType {
     if matches.contains_at_offset(b"RIFF", 8, b"WAVE") {
         return RealFileType::Audio;
     }
-    return RealFileType::Unknown;
+    RealFileType::Unknown
 }
 
 /// Detects a FLAC audio file: checks the expected position first, then falls back to the
@@ -1884,7 +1795,7 @@ fn check_flac(contents: &[u8], matches: &MagicMatches) -> RealFileType {
     if matches.contains(b"fLaC") {
         return RealFileType::Audio;
     }
-    return RealFileType::Unknown;
+    RealFileType::Unknown
 }
 
 /// Detects an Ogg audio file: checks the expected position first, then falls back to the
@@ -1910,7 +1821,7 @@ fn check_ogg(contents: &[u8], matches: &MagicMatches) -> RealFileType {
     if matches.contains(b"OggS") {
         return RealFileType::Audio;
     }
-    return RealFileType::Unknown;
+    RealFileType::Unknown
 }
 
 // Bitrate lookup tables (kbps), one per MPEG-version/layer combination a
@@ -2066,7 +1977,7 @@ fn check_mp3(contents: &[u8], matches: &MagicMatches) -> RealFileType {
             return RealFileType::Audio;
         }
     }
-    return RealFileType::Unknown;
+    RealFileType::Unknown
 }
 
 /// Detects an MP4 video by its `ftyp` marker at byte 4: checks the expected position first, then falls back to the
@@ -2094,7 +2005,7 @@ fn check_mp4(contents: &[u8], matches: &MagicMatches) -> RealFileType {
     if matches.contains(b"ftyp") {
         return RealFileType::Video;
     }
-    return RealFileType::Unknown;
+    RealFileType::Unknown
 }
 
 /// Detects a WebM video by its EBML header: checks the expected position first, then falls back to the
@@ -2124,7 +2035,7 @@ fn check_webm(contents: &[u8], matches: &MagicMatches) -> RealFileType {
     if matches.contains(&sig) {
         return RealFileType::Video;
     }
-    return RealFileType::Unknown;
+    RealFileType::Unknown
 }
 
 /// Detects an AVI video: `RIFF` at the start and `AVI ` 8 bytes in: checks the expected position first, then falls back to the
@@ -2156,7 +2067,7 @@ fn check_avi(contents: &[u8], matches: &MagicMatches) -> RealFileType {
     if matches.contains_at_offset(b"RIFF", 8, b"AVI ") {
         return RealFileType::Video;
     }
-    return RealFileType::Unknown;
+    RealFileType::Unknown
 }
 
 #[cfg(test)]
@@ -3022,7 +2933,9 @@ mod tests {
 
     #[test]
     fn check_csv_accepts_quoted_commas_and_crlf() {
-        assert!(check_csv(b"name,note\r\nbob,\"a, b\"\r\nann,\"x\"\"y\"\r\n"));
+        assert!(check_csv(
+            b"name,note\r\nbob,\"a, b\"\r\nann,\"x\"\"y\"\r\n"
+        ));
     }
 
     #[test]
@@ -3082,7 +2995,8 @@ mod tests {
 
     #[test]
     fn issue_48_plain_text_is_not_typed_unknown() {
-        let mut result = result_for(b"Just a plain sentence of text.\nAnd a second line.\n".to_vec());
+        let mut result =
+            result_for(b"Just a plain sentence of text.\nAnd a second line.\n".to_vec());
         identify_real_filetype(&mut result);
         assert!(
             !result.file_info.file_type.contains(&RealFileType::Unknown),
@@ -3151,7 +3065,11 @@ mod tests {
     // --- issue 56: non-UTF-8 text -------------------------------------
 
     fn utf16(s: &str, le: bool) -> Vec<u8> {
-        let mut out = if le { vec![0xFF, 0xFE] } else { vec![0xFE, 0xFF] };
+        let mut out = if le {
+            vec![0xFF, 0xFE]
+        } else {
+            vec![0xFE, 0xFF]
+        };
         for u in s.encode_utf16() {
             out.extend(if le { u.to_le_bytes() } else { u.to_be_bytes() });
         }
@@ -3177,7 +3095,10 @@ mod tests {
     #[test]
     fn issue_56_utf16_and_utf32_text_are_decoded() {
         for le in [true, false] {
-            assert_eq!(decode_text(&utf16("héllo\nworld", le)).unwrap(), "héllo\nworld");
+            assert_eq!(
+                decode_text(&utf16("héllo\nworld", le)).unwrap(),
+                "héllo\nworld"
+            );
             assert_eq!(decode_text(&utf32("héllo 😀", le)).unwrap(), "héllo 😀");
         }
     }
@@ -3185,16 +3106,26 @@ mod tests {
     #[test]
     fn issue_56_windows_1252_text_is_decoded() {
         // 0xE9 = é, 0x93/0x94 = curly quotes; none are valid UTF-8 here
-        assert_eq!(decode_text(b"caf\xe9 \x93hi\x94").unwrap(), "café \u{201c}hi\u{201d}");
+        assert_eq!(
+            decode_text(b"caf\xe9 \x93hi\x94").unwrap(),
+            "café \u{201c}hi\u{201d}"
+        );
     }
 
     #[test]
     fn issue_56_non_utf8_text_gets_a_real_type() {
-        for data in [utf16("hello there\n", true), utf32("hello there\n", false), b"caf\xe9\n".to_vec()] {
+        for data in [
+            utf16("hello there\n", true),
+            utf32("hello there\n", false),
+            b"caf\xe9\n".to_vec(),
+        ] {
             let mut result = result_for(data);
             identify_real_filetype(&mut result);
             assert!(
-                result.file_info.file_sub_type.contains(&RealFileSubType::Document(DocumentSubType::TXT)),
+                result
+                    .file_info
+                    .file_sub_type
+                    .contains(&RealFileSubType::Document(DocumentSubType::TXT)),
                 "got {:?}",
                 result.file_info.file_type
             );

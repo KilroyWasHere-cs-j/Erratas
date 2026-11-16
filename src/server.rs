@@ -35,10 +35,10 @@ impl Drop for FileGuard {
     fn drop(&mut self) {
         // Drop can't return an error, so ignore it or log it.
         // The file may already be gone, which is fine.
-        if let Err(e) = fs::remove_file(&self.path) {
-            if e.kind() != io::ErrorKind::NotFound {
-                eprintln!("could not delete {}: {e}", self.path.display());
-            }
+        if let Err(e) = fs::remove_file(&self.path)
+            && e.kind() != io::ErrorKind::NotFound
+        {
+            eprintln!("could not delete {}: {e}", self.path.display());
         }
     }
 }

@@ -39,16 +39,14 @@ pub mod types;
 ///
 /// Returns an error only if the file can't be read.
 pub fn scan_path(path: &str) -> Result<ErratasJob, Box<dyn Error>> {
-    match load_file(path) {
-        Ok(mut erratas_job) => {
-            println!("Beginning scanning");
-            identify_real_filetype(&mut erratas_job);
-            yara_scan(&mut erratas_job);
-            html_scan(&mut erratas_job);
-            scan_content(&mut erratas_job);
-            Ok(erratas_job)
-        }
-        Err(e) => return Err(e.into()),
+    {
+        let mut erratas_job = load_file(path)?;
+        println!("Beginning scanning");
+        identify_real_filetype(&mut erratas_job);
+        yara_scan(&mut erratas_job);
+        html_scan(&mut erratas_job);
+        scan_content(&mut erratas_job);
+        Ok(erratas_job)
     }
 }
 
@@ -69,16 +67,14 @@ pub fn scan_path(path: &str) -> Result<ErratasJob, Box<dyn Error>> {
 ///
 /// Returns an error only if building the job fails, which currently can't happen.
 pub fn scan_bytes(bytes: &[u8]) -> Result<ErratasJob, Box<dyn Error>> {
-    match load_bytes(bytes) {
-        Ok(mut erratas_job) => {
-            println!("Beginning scanning");
-            identify_real_filetype(&mut erratas_job);
-            yara_scan(&mut erratas_job);
-            html_scan(&mut erratas_job);
-            scan_content(&mut erratas_job);
-            Ok(erratas_job)
-        }
-        Err(e) => return Err(e.into()),
+    {
+        let mut erratas_job = load_bytes(bytes)?;
+        println!("Beginning scanning");
+        identify_real_filetype(&mut erratas_job);
+        yara_scan(&mut erratas_job);
+        html_scan(&mut erratas_job);
+        scan_content(&mut erratas_job);
+        Ok(erratas_job)
     }
 }
 
@@ -131,13 +127,10 @@ fn load_file(path: &str) -> Result<ErratasJob, io::Error> {
     //     Err(e) => (Vec::new(), Some(format!("Failed to read file: {e}"))),
     // };
     // if err
-    let contents = match fs::read(path) {
-        Ok(bytes) => bytes,
-        Err(e) => return Err(e),
-    };
+    let contents = fs::read(path)?;
     Ok(ErratasJob {
         file_info: FileInfo {
-            contents: contents,
+            contents,
             bad_language: false,
             pii: false,
             malware: false,
