@@ -82,7 +82,7 @@ pub(super) fn ooxml_subtype(matches: &MagicMatches) -> DocumentSubType {
 ///
 /// `RealFileType::Document` on a match, otherwise `RealFileType::Unknown`.
 pub(super) fn check_pdf(contents: &[u8], matches: &MagicMatches) -> RealFileType {
-    if contents.starts_with(&[b'%', b'P', b'D', b'F', b'-']) {
+    if contents.starts_with(b"%PDF-") {
         return RealFileType::Document;
     }
     // Real PDF readers already tolerate junk before "%PDF-" -- a payload
@@ -345,7 +345,7 @@ pub(super) fn ole_cfb_subtype(contents: &[u8]) -> DocumentSubType {
 pub(super) fn check_chm(contents: &[u8], matches: &MagicMatches) -> RealFileType {
     // Compiled HTML Help -- "ITSF" magic. Historically abused as a
     // malware delivery vector (CHM files can embed scripts).
-    if contents.starts_with(&[b'I', b'T', b'S', b'F']) {
+    if contents.starts_with(b"ITSF") {
         return RealFileType::Document;
     }
     if matches.contains(b"ITSF") {

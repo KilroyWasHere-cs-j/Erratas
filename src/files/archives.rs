@@ -123,7 +123,7 @@ pub(super) fn check_7z(contents: &[u8], matches: &MagicMatches) -> RealFileType 
 /// `RealFileType::Archive` on a match, otherwise `RealFileType::Unknown`.
 pub(super) fn check_cab(contents: &[u8], matches: &MagicMatches) -> RealFileType {
     // Microsoft Cabinet format, used by installers/updates -- "MSCF" magic.
-    if contents.starts_with(&[b'M', b'S', b'C', b'F']) {
+    if contents.starts_with(b"MSCF") {
         return RealFileType::Archive;
     }
     if matches.contains(b"MSCF") {

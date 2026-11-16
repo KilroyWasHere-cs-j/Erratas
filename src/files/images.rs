@@ -59,7 +59,7 @@ pub(super) fn check_jpeg(contents: &[u8], matches: &MagicMatches) -> RealFileTyp
 pub(super) fn check_gif(contents: &[u8], matches: &MagicMatches) -> RealFileType {
     // Covers both GIF87a and GIF89a -- they only differ in that version tag.
     if contents.len() >= 6 {
-        let header_ok = contents.starts_with(&[b'G', b'I', b'F', b'8']);
+        let header_ok = contents.starts_with(b"GIF8");
         let version_ok = (contents[4] == b'7' || contents[4] == b'9') && contents[5] == b'a';
         if header_ok && version_ok {
             return RealFileType::Image;
@@ -84,7 +84,7 @@ pub(super) fn check_gif(contents: &[u8], matches: &MagicMatches) -> RealFileType
 ///
 /// `RealFileType::Image` on a match, otherwise `RealFileType::Unknown`.
 pub(super) fn check_bmp(contents: &[u8], matches: &MagicMatches) -> RealFileType {
-    if contents.starts_with(&[b'B', b'M']) {
+    if contents.starts_with(b"BM") {
         return RealFileType::Image;
     }
     // "BM" is only 2 bytes, so this fallback scan carries a real
@@ -110,7 +110,7 @@ pub(super) fn check_bmp(contents: &[u8], matches: &MagicMatches) -> RealFileType
 pub(super) fn check_webp(contents: &[u8], matches: &MagicMatches) -> RealFileType {
     // Container is RIFF; the format tag "WEBP" sits at byte offset 8, not 0.
     if contents.len() >= 12 {
-        let riff = contents.starts_with(&[b'R', b'I', b'F', b'F']);
+        let riff = contents.starts_with(b"RIFF");
         let webp = contents[8] == b'W'
             && contents[9] == b'E'
             && contents[10] == b'B'
