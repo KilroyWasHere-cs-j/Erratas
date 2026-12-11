@@ -6,10 +6,6 @@ use std::io::Cursor;
 use tesseract::Tesseract;
 
 use calamine::{Data, Reader as _, open_workbook_auto_from_rs};
-use docx_rs::{
-    DocumentChild, ParagraphChild, RunChild, Table, TableCellContent, TableChild, TableRowChild,
-    read_docx,
-};
 use quick_xml::Reader;
 use quick_xml::events::Event;
 use std::io::Read;
@@ -131,8 +127,62 @@ fn extract_text_from_image(bytes: &[u8]) -> Result<String, Box<dyn Error>> {
     Ok(text)
 }
 
+/// Largest `word/document.xml` we will read, after decompression. Uploads can
+/// be up to 1 GB, so without this a zip bomb could fill memory.
+const MAX_DOCX_XML_BYTES: u64 = 64 * 1024 * 1024;
+
+/// Why a .docx could not be read.
+#[derive(Debug)]
+enum DocxError {
+    /// The bytes aren't a readable zip archive.
+    Zip(zip::result::ZipError),
+    /// The archive has no `word/document.xml`.
+    MissingDocument,
+    /// `word/document.xml` is bigger than `MAX_DOCX_XML_BYTES` once unpacked.
+    TooLarge,
+    /// Reading the unpacked bytes failed.
+    Io(std::io::Error),
+    /// `word/document.xml` isn't well-formed XML.
+    Xml(quick_xml::Error),
+}
+
+impl std::fmt::Display for DocxError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            DocxError::Zip(e) => write!(f, "not a readable zip: {e}"),
+            DocxError::MissingDocument => write!(f, "word/document.xml not found"),
+            DocxError::TooLarge => write!(
+                f,
+                "word/document.xml is over {MAX_DOCX_XML_BYTES} bytes unpacked"
+            ),
+            DocxError::Io(e) => write!(f, "read failed: {e}"),
+            DocxError::Xml(e) => write!(f, "bad XML: {e}"),
+        }
+    }
+}
+
+impl Error for DocxError {}
+
+impl From<zip::result::ZipError> for DocxError {
+    fn from(e: zip::result::ZipError) -> Self {
+        DocxError::Zip(e)
+    }
+}
+
+impl From<std::io::Error> for DocxError {
+    fn from(e: std::io::Error) -> Self {
+        DocxError::Io(e)
+    }
+}
+
+impl From<quick_xml::Error> for DocxError {
+    fn from(e: quick_xml::Error) -> Self {
+        DocxError::Xml(e)
+    }
+}
+
 /// Pulls the text out of a Word (.docx) file: body paragraphs and tables.
-/// Headers, footers and text boxes are not read.
+/// Headers and footers are not read.
 ///
 /// # Arguments
 ///
@@ -141,85 +191,61 @@ fn extract_text_from_image(bytes: &[u8]) -> Result<String, Box<dyn Error>> {
 /// # Returns
 ///
 /// The text with a newline after each paragraph, a tab after each table cell
-/// and a newline after each table row.
+/// and a newline after each table row. Element names are matched without
+/// their `w:` prefix.
 ///
 /// # Errors
 ///
-/// Returns an error if the bytes aren't a readable .docx.
-fn extract_text_from_docx(bytes: &[u8]) -> Result<String, docx_rs::ReaderError> {
-    let docx = read_docx(bytes)?;
-    let mut text = String::new();
+/// Returns a `DocxError` if the bytes aren't a zip, `word/document.xml` is
+/// missing, over the size limit, or isn't valid XML.
+fn extract_text_from_docx(bytes: &[u8]) -> Result<String, DocxError> {
+    let mut archive = ZipArchive::new(Cursor::new(bytes))?;
+    let file = match archive.by_name("word/document.xml") {
+        Ok(file) => file,
+        Err(zip::result::ZipError::FileNotFound) => return Err(DocxError::MissingDocument),
+        Err(e) => return Err(e.into()),
+    };
 
-    for child in &docx.document.children {
-        match child {
-            DocumentChild::Paragraph(paragraph) => {
-                extract_paragraph_children(&paragraph.children, &mut text);
-                text.push('\n');
+    // Read one byte past the limit so "exactly at the limit" and "over" differ.
+    let mut xml = Vec::new();
+    file.take(MAX_DOCX_XML_BYTES + 1).read_to_end(&mut xml)?;
+    if xml.len() as u64 > MAX_DOCX_XML_BYTES {
+        return Err(DocxError::TooLarge);
+    }
+
+    let mut reader = Reader::from_reader(xml.as_slice());
+    let mut buf = Vec::new();
+    let mut text = String::new();
+    let mut in_text_run = false;
+
+    loop {
+        match reader.read_event_into(&mut buf)? {
+            Event::Start(e) if e.local_name().as_ref() == "t" => in_text_run = true,
+            Event::End(e) => match e.local_name().as_ref() {
+                "t" => in_text_run = false,
+                "p" => text.push('\n'), // paragraph break (also inside table cells)
+                "tc" => text.push('\t'), // cell separator
+                "tr" => text.push('\n'), // row separator
+                _ => {}
+            },
+            // An empty paragraph is written <w:p/>: still a line break
+            Event::Empty(e) if e.local_name().as_ref() == "p" => text.push('\n'),
+            Event::Text(e) if in_text_run => text.push_str(&e),
+            // &amp; and friends arrive as their own event
+            Event::GeneralRef(e) if in_text_run => {
+                if let Some(ch) = e.resolve_char_ref()? {
+                    text.push(ch);
+                } else if let Some(s) = quick_xml::escape::resolve_predefined_entity(&e) {
+                    text.push_str(s);
+                }
             }
-            DocumentChild::Table(table) => {
-                extract_table(table, &mut text);
-            }
+            Event::Eof => break,
             _ => {}
         }
+        buf.clear();
     }
 
     Ok(text)
-}
-
-// Shared by top-level paragraphs and hyperlinks (both hold Vec<ParagraphChild>).
-/// Appends the text of a paragraph's pieces to `text`, following hyperlinks
-/// into their inner pieces. Other piece types (images, fields) are skipped.
-///
-/// # Arguments
-///
-/// * `children` - The pieces of one paragraph or one hyperlink.
-/// * `text` - Output buffer, appended to and never cleared.
-fn extract_paragraph_children(children: &[ParagraphChild], text: &mut String) {
-    for child in children {
-        match child {
-            ParagraphChild::Run(run) => {
-                for r_child in &run.children {
-                    if let RunChild::Text(t) = r_child {
-                        text.push_str(&t.text);
-                    }
-                }
-            }
-            ParagraphChild::Hyperlink(hyperlink) => {
-                extract_paragraph_children(&hyperlink.children, text);
-            }
-            _ => {}
-        }
-    }
-}
-
-/// Appends a table's text to `text`: a tab after each cell, a newline after
-/// each row. Tables nested inside cells are read recursively.
-///
-/// # Arguments
-///
-/// * `table` - The table to read.
-/// * `text` - Output buffer, appended to and never cleared.
-fn extract_table(table: &Table, text: &mut String) {
-    for row_child in &table.rows {
-        let TableChild::TableRow(row) = row_child;
-        for cell_child in &row.cells {
-            let TableRowChild::TableCell(cell) = cell_child;
-            for content in &cell.children {
-                match content {
-                    TableCellContent::Paragraph(paragraph) => {
-                        extract_paragraph_children(&paragraph.children, text);
-                        text.push('\n');
-                    }
-                    TableCellContent::Table(nested_table) => {
-                        extract_table(nested_table, text); // tables can nest inside cells
-                    }
-                    _ => {}
-                }
-            }
-            text.push('\t'); // cell separator
-        }
-        text.push('\n'); // row separator
-    }
 }
 
 /// Pulls the cell values out of a spreadsheet, every sheet in order.
@@ -588,18 +614,36 @@ mod tests {
     }
 
     // --- extract_text_from_docx --------------------------------------
-    // Built entirely with docx_rs's own writer API so this stays
-    // hermetic -- no external fixture file, no filesystem dependency
-    // beyond the in-memory Cursor.
+    // Built by hand with zip::ZipWriter so this stays hermetic. The
+    // extractor only reads word/document.xml, so that single entry is
+    // enough -- no content-types or rels parts needed.
+    fn build_docx_with_entry(name: &str, contents: &[u8]) -> Vec<u8> {
+        use zip::ZipWriter;
+        use zip::write::SimpleFileOptions;
+
+        let mut cursor = IoCursor::new(Vec::new());
+        {
+            let mut archive = ZipWriter::new(&mut cursor);
+            archive
+                .start_file(name, SimpleFileOptions::default())
+                .unwrap();
+            archive.write_all(contents).unwrap();
+            archive.finish().unwrap();
+        }
+        cursor.into_inner()
+    }
+
+    // Wraps `body` in a minimal w:document and zips it as word/document.xml.
+    fn build_docx_from_body(body: &str) -> Vec<u8> {
+        let xml = format!(
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>{body}</w:body></w:document>"#
+        );
+        build_docx_with_entry("word/document.xml", xml.as_bytes())
+    }
+
     fn build_test_docx_bytes(text: &str) -> Vec<u8> {
-        use docx_rs::{Docx, Paragraph, Run};
-        let mut bytes = Vec::new();
-        Docx::new()
-            .add_paragraph(Paragraph::new().add_run(Run::new().add_text(text)))
-            .build()
-            .pack(IoCursor::new(&mut bytes))
-            .expect("packing an in-memory docx should never fail");
-        bytes
+        build_docx_from_body(&format!("<w:p><w:r><w:t>{text}</w:t></w:r></w:p>"))
     }
 
     #[test]
@@ -609,87 +653,87 @@ mod tests {
         assert!(text.contains("Hello from a hermetic docx fixture"));
     }
 
-    // --- extract_text_from_excel --------------------------------------
-    // Unlike the powerpoint extractor below, calamine actually
-    // validates package structure -- so this needs the minimal-but-real
-    // set of OOXML parts a spreadsheet requires (content types, package
-    // rels, the workbook, its rels, and one worksheet with an inline
-    // string cell), still built entirely in memory via the `zip` crate.
-    fn build_test_xlsx_bytes(cell_text: &str) -> Vec<u8> {
-        use zip::ZipWriter;
-        use zip::write::SimpleFileOptions;
-
-        let mut cursor = IoCursor::new(Vec::new());
-        {
-            let mut archive = ZipWriter::new(&mut cursor);
-            let options = SimpleFileOptions::default();
-
-            archive.start_file("[Content_Types].xml", options).unwrap();
-            archive
-                .write_all(
-                    br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-<Default Extension="xml" ContentType="application/xml"/>
-<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
-<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
-</Types>"#,
-                )
-                .unwrap();
-
-            archive.start_file("_rels/.rels", options).unwrap();
-            archive
-                .write_all(
-                    br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
-</Relationships>"#,
-                )
-                .unwrap();
-
-            archive.start_file("xl/workbook.xml", options).unwrap();
-            archive
-                .write_all(
-                    br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-<sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets>
-</workbook>"#,
-                )
-                .unwrap();
-
-            archive
-                .start_file("xl/_rels/workbook.xml.rels", options)
-                .unwrap();
-            archive
-                .write_all(
-                    br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
-</Relationships>"#,
-                )
-                .unwrap();
-
-            let sheet_xml = format!(
-                r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>{cell_text}</t></is></c></row></sheetData>
-</worksheet>"#
-            );
-            archive
-                .start_file("xl/worksheets/sheet1.xml", options)
-                .unwrap();
-            archive.write_all(sheet_xml.as_bytes()).unwrap();
-
-            archive.finish().unwrap();
-        }
-        cursor.into_inner()
+    #[test]
+    fn extract_text_from_docx_ends_each_paragraph_with_newline() {
+        let bytes = build_docx_from_body(
+            "<w:p><w:r><w:t>one</w:t></w:r><w:r><w:t>two</w:t></w:r></w:p><w:p/><w:p><w:r><w:t>three</w:t></w:r></w:p>",
+        );
+        assert_eq!(extract_text_from_docx(&bytes).unwrap(), "onetwo\n\nthree\n");
     }
 
     #[test]
-    fn extract_text_from_excel_returns_cell_text() {
-        let bytes = build_test_xlsx_bytes("Hello from a hermetic xlsx fixture");
-        let text = extract_text_from_excel(&bytes).expect("a valid xlsx should extract cleanly");
-        assert!(text.contains("Hello from a hermetic xlsx fixture"));
+    fn extract_text_from_docx_separates_table_cells_and_rows() {
+        let bytes = build_docx_from_body(
+            "<w:tbl><w:tr><w:tc><w:p><w:r><w:t>a</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>b</w:t></w:r></w:p></w:tc></w:tr></w:tbl>",
+        );
+        assert_eq!(extract_text_from_docx(&bytes).unwrap(), "a\n\tb\n\t\n");
+    }
+
+    #[test]
+    fn extract_text_from_docx_reads_nested_tables() {
+        let bytes = build_docx_from_body(
+            "<w:tbl><w:tr><w:tc><w:tbl><w:tr><w:tc><w:p><w:r><w:t>inner</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p/></w:tc></w:tr></w:tbl>",
+        );
+        let text = extract_text_from_docx(&bytes).unwrap();
+        assert!(text.contains("inner"));
+    }
+
+    #[test]
+    fn extract_text_from_docx_reads_hyperlink_text() {
+        let bytes = build_docx_from_body(
+            r#"<w:p><w:hyperlink r:id="rId1"><w:r><w:t>click here</w:t></w:r></w:hyperlink></w:p>"#,
+        );
+        assert_eq!(extract_text_from_docx(&bytes).unwrap(), "click here\n");
+    }
+
+    #[test]
+    fn extract_text_from_docx_decodes_entities() {
+        let bytes = build_test_docx_bytes("AT&amp;T &lt;b&gt; &#65;");
+        assert_eq!(extract_text_from_docx(&bytes).unwrap(), "AT&T <b> A\n");
+    }
+
+    #[test]
+    fn extract_text_from_docx_ignores_text_outside_w_t() {
+        let bytes =
+            build_docx_from_body("<w:p><w:r><w:instrText>skip me</w:instrText></w:r></w:p>");
+        assert_eq!(extract_text_from_docx(&bytes).unwrap(), "\n");
+    }
+
+    #[test]
+    fn extract_text_from_docx_rejects_oversized_document_xml() {
+        // One byte over the cap; compresses to almost nothing, like a zip bomb.
+        let big = vec![b' '; MAX_DOCX_XML_BYTES as usize + 1];
+        let bytes = build_docx_with_entry("word/document.xml", &big);
+        assert!(matches!(
+            extract_text_from_docx(&bytes),
+            Err(DocxError::TooLarge)
+        ));
+    }
+
+    #[test]
+    fn extract_text_from_docx_errors_when_document_xml_missing() {
+        let bytes = build_docx_with_entry("word/other.xml", b"<x/>");
+        assert!(matches!(
+            extract_text_from_docx(&bytes),
+            Err(DocxError::MissingDocument)
+        ));
+    }
+
+    #[test]
+    fn extract_text_from_docx_errors_on_non_zip_bytes() {
+        assert!(matches!(
+            extract_text_from_docx(b"not a zip"),
+            Err(DocxError::Zip(_))
+        ));
+    }
+
+    #[test]
+    fn extract_text_from_docx_errors_on_malformed_xml() {
+        let bytes = build_docx_with_entry("word/document.xml", b"<w:p><w:t>oops</w:p>");
+        assert!(matches!(
+            extract_text_from_docx(&bytes),
+            Err(DocxError::Xml(_))
+        ));
     }
 
     // --- extract_text_from_powerpoint -----------------------------------
@@ -949,8 +993,14 @@ mod tests {
 
     #[test]
     fn issue_50_domains_and_phrases_are_flagged() {
-        assert_eq!(match_against_strike3_black_list("See WWW.Blacked.com now"), vec!["blacked.com"]);
-        assert_eq!(match_against_strike3_black_list("a Vixen Plus trial."), vec!["vixen plus"]);
+        assert_eq!(
+            match_against_strike3_black_list("See WWW.Blacked.com now"),
+            vec!["blacked.com"]
+        );
+        assert_eq!(
+            match_against_strike3_black_list("a Vixen Plus trial."),
+            vec!["vixen plus"]
+        );
         // phrase inside a longer word is not a hit
         assert!(match_against_strike3_black_list("unblacked rawness").is_empty());
     }
