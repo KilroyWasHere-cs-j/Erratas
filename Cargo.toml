@@ -12,6 +12,11 @@ imageproc = "0.27.0"
 lazy_static = "1.5.0"
 pdf-extract = "0.12.1"
 quick-xml = "0.42.0"
+# Not used directly. yara-x 1.23.0 imports rsa::Pkcs1v15Sign but doesn't enable
+# rsa's `pkcs1v15` feature, which stable rsa 0.10.0 requires (the rc.19 release
+# candidate had it always on). Cargo merges features across dependents, so turning
+# it on here fixes yara-x's build. Remove once yara-x enables it itself.
+rsa = { version = "0.10.0", features = ["pkcs1v15"] }
 rustrict = "0.7.39"
 scraper = "0.23.1"
 serde = "1.0.229"
