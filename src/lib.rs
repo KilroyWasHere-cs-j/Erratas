@@ -5,10 +5,11 @@
 //! (`content`). Meant to be called as a CLI from any language/tool, not
 //! linked in as a library — see main.rs for the entry point.
 use std::fs;
-use std::{error::Error, io};
+use std::io;
 
 use crate::{
     content::scan_content,
+    error::ErratasError,
     files::identify_real_filetype,
     malware::{html_scan, yara_scan},
     types::{ErratasJob, FileInfo},
@@ -16,6 +17,7 @@ use crate::{
 
 mod consts;
 mod content;
+pub mod error;
 mod files;
 pub mod malware;
 mod server;
@@ -38,17 +40,15 @@ pub mod types;
 /// # Errors
 ///
 /// Returns an error only if the file can't be read.
-pub fn scan_path(path: &str) -> Result<ErratasJob, Box<dyn Error>> {
-    match load_file(path) {
-        Ok(mut erratas_job) => {
-            println!("Beginning scanning");
-            identify_real_filetype(&mut erratas_job);
-            yara_scan(&mut erratas_job);
-            html_scan(&mut erratas_job);
-            scan_content(&mut erratas_job);
-            Ok(erratas_job)
-        }
-        Err(e) => return Err(e.into()),
+pub fn scan_path(path: &str) -> Result<ErratasJob, ErratasError> {
+    {
+        let mut erratas_job = load_file(path)?;
+        println!("Beginning scanning");
+        identify_real_filetype(&mut erratas_job);
+        yara_scan(&mut erratas_job);
+        html_scan(&mut erratas_job);
+        scan_content(&mut erratas_job);
+        Ok(erratas_job)
     }
 }
 
@@ -68,17 +68,15 @@ pub fn scan_path(path: &str) -> Result<ErratasJob, Box<dyn Error>> {
 /// # Errors
 ///
 /// Returns an error only if building the job fails, which currently can't happen.
-pub fn scan_bytes(bytes: &[u8]) -> Result<ErratasJob, Box<dyn Error>> {
-    match load_bytes(bytes) {
-        Ok(mut erratas_job) => {
-            println!("Beginning scanning");
-            identify_real_filetype(&mut erratas_job);
-            yara_scan(&mut erratas_job);
-            html_scan(&mut erratas_job);
-            scan_content(&mut erratas_job);
-            Ok(erratas_job)
-        }
-        Err(e) => return Err(e.into()),
+pub fn scan_bytes(bytes: &[u8]) -> Result<ErratasJob, ErratasError> {
+    {
+        let mut erratas_job = load_bytes(bytes)?;
+        println!("Beginning scanning");
+        identify_real_filetype(&mut erratas_job);
+        yara_scan(&mut erratas_job);
+        html_scan(&mut erratas_job);
+        scan_content(&mut erratas_job);
+        Ok(erratas_job)
     }
 }
 
@@ -131,13 +129,10 @@ fn load_file(path: &str) -> Result<ErratasJob, io::Error> {
     //     Err(e) => (Vec::new(), Some(format!("Failed to read file: {e}"))),
     // };
     // if err
-    let contents = match fs::read(path) {
-        Ok(bytes) => bytes,
-        Err(e) => return Err(e),
-    };
+    let contents = fs::read(path)?;
     Ok(ErratasJob {
         file_info: FileInfo {
-            contents: contents,
+            contents,
             bad_language: false,
             pii: false,
             malware: false,
@@ -163,6 +158,6 @@ fn load_file(path: &str) -> Result<ErratasJob, io::Error> {
 /// # Errors
 ///
 /// Returns an error if the address can't be bound.
-pub fn spawn_server(ip: String, port: u16) -> Result<(), Box<dyn Error>> {
+pub fn spawn_server(ip: String, port: u16) -> Result<(), ErratasError> {
     server::serve(&ip, port)
 }

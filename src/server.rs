@@ -1,4 +1,4 @@
-use std::error::Error;
+use crate::error::ErratasError;
 use std::fs;
 use std::fs::File;
 use std::io::{self, BufWriter, Read, Write};
@@ -35,10 +35,10 @@ impl Drop for FileGuard {
     fn drop(&mut self) {
         // Drop can't return an error, so ignore it or log it.
         // The file may already be gone, which is fine.
-        if let Err(e) = fs::remove_file(&self.path) {
-            if e.kind() != io::ErrorKind::NotFound {
-                eprintln!("could not delete {}: {e}", self.path.display());
-            }
+        if let Err(e) = fs::remove_file(&self.path)
+            && e.kind() != io::ErrorKind::NotFound
+        {
+            eprintln!("could not delete {}: {e}", self.path.display());
         }
     }
 }
@@ -61,7 +61,7 @@ impl Drop for FileGuard {
 /// Returns an error if the connection drops or times out, the upload is
 /// shorter than the length it announced, or the scan or the reply fails. The
 /// saved upload is deleted on every exit path.
-fn handle_client(mut stream: TcpStream) -> Result<(), Box<dyn Error>> {
+fn handle_client(mut stream: TcpStream) -> Result<(), ErratasError> {
     stream.set_read_timeout(Some(Duration::from_secs(30)))?;
 
     let mut len_buf = [0u8; 8];
@@ -85,10 +85,7 @@ fn handle_client(mut stream: TcpStream) -> Result<(), Box<dyn Error>> {
     file.flush()?;
 
     if copied != len {
-        return Err(Box::new(io::Error::new(
-            io::ErrorKind::UnexpectedEof,
-            "upload cut short",
-        )));
+        return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "upload cut short").into());
     }
 
     writeln!(stream, "OK {copied} bytes saved to {path}")?;
@@ -116,7 +113,7 @@ fn handle_client(mut stream: TcpStream) -> Result<(), Box<dyn Error>> {
 /// Returns an error only if binding fails. Once listening, a failed accept or a
 /// failed client is logged and the loop continues, so this never returns `Ok`
 /// in practice.
-pub fn serve(ip: &str, port: u16) -> Result<(), Box<dyn Error>> {
+pub fn serve(ip: &str, port: u16) -> Result<(), ErratasError> {
     let listener = TcpListener::bind((ip, port))?;
     println!("Listening on {}", listener.local_addr()?);
 
@@ -159,12 +156,11 @@ mod tests {
         let handle = thread::spawn(move || {
             let (stream, _) = listener.accept()?;
 
-            // `Box<dyn Error>` can't cross the thread boundary (it isn't
-            // `Send`), so turn it back into an io::Error here. An io::Error
-            // inside the box is unwrapped as-is so tests can still check `kind()`.
-            handle_client(stream).map_err(|e| match e.downcast::<io::Error>() {
-                Ok(io_err) => *io_err,
-                Err(other) => io::Error::other(other.to_string()),
+            // Turn the error back into an io::Error so tests can check `kind()`;
+            // an io::Error inside ErratasError is unwrapped as-is.
+            handle_client(stream).map_err(|e| match e {
+                ErratasError::Io(io_err) => io_err,
+                other => io::Error::other(other.to_string()),
             })
         });
 

@@ -21,6 +21,9 @@ jobs:
 
       - name: Install Rust (stable)
         uses: dtolnay/rust-toolchain@stable
+        with:
+          # Needed by the fmt and clippy steps below.
+          components: clippy, rustfmt
 
       - name: Install Tesseract/Leptonica system libraries
         # The `tesseract` crate (src/content.rs's OCR path) links against
@@ -40,6 +43,14 @@ jobs:
             ~/.cargo/git
             target
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Check formatting
+        run: cargo fmt --check
+
+      - name: Lint (clippy)
+        # -D warnings: a new clippy warning fails the build, so they can't
+        # pile up unnoticed again -- see #47.
+        run: cargo clippy --all-targets -- -D warnings
 
       - name: Build
         run: cargo build --verbose
