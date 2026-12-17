@@ -1254,7 +1254,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tesseract",
- "thiserror 2.0.20",
+ "thiserror 2.0.21",
  "yara-x",
  "zip",
 ]

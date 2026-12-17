@@ -166,7 +166,7 @@ impl std::fmt::Display for DocxError {
     }
 }
 
-impl Error for DocxError {}
+impl std::error::Error for DocxError {}
 
 impl From<zip::result::ZipError> for DocxError {
     fn from(e: zip::result::ZipError) -> Self {
