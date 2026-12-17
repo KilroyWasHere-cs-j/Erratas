@@ -5,19 +5,23 @@ edition = "2024"
 
 [dependencies]
 aho-corasick = "1.1.5"
-calamine = "0.36.1"
-docx-rs = "0.4.22"
+calamine = "0.38.0"
 encoding_rs = "0.8"
 image = "0.25.10"
 imageproc = "0.27.0"
 lazy_static = "1.5.0"
 pdf-extract = "0.12.1"
 quick-xml = "0.42.0"
+# Not used directly. yara-x 1.23.0 imports rsa::Pkcs1v15Sign but doesn't enable
+# rsa's `pkcs1v15` feature, which stable rsa 0.10.0 requires (the rc.19 release
+# candidate had it always on). Cargo merges features across dependents, so turning
+# it on here fixes yara-x's build. Remove once yara-x enables it itself.
+rsa = { version = "0.10.0", features = ["pkcs1v15"] }
 rustrict = "0.7.39"
 scraper = "0.23.1"
 thiserror = "2"
 serde = "1.0.229"
 serde_json = "1.0.151"
 tesseract = "0.15.2"
-yara-x = "1.20.0"
-zip = "8.6.0"
+yara-x = "1.23.0"
+zip = "9.6.0"
